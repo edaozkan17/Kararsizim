@@ -77,8 +77,9 @@ def vote(request, public_id):
             poll=poll,
             option_id=request.POST.get("option_id", ""),
             user=request.user,
-            voter_key=ensure_voter_key(request),
+            get_voter_key=lambda: ensure_voter_key(request),
             ip=client_ip(request),
+            new_visitor=not request.session.session_key,
             seen_in_session=poll.pk in request.session.get("voted_polls", []),
         )
     except services.PollClosed:

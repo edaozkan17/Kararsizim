@@ -51,19 +51,42 @@ class TooManyVotes(Exception):
     pass
 
 
-def _count_anonymous_vote(poll, ip):
-    limits = (
+def _anonymous_limits(poll, ip):
+    return (
         ("vote_poll", throttle.hashed(ip, poll.pk), throttle.ANON_VOTE_LIMIT_PER_POLL),
         ("vote_ip", throttle.hashed(ip), throttle.ANON_VOTE_LIMIT_PER_IP),
     )
-    if any(throttle.count(scope, key, throttle.HOUR) >= limit for scope, key, limit in limits):
+
+
+def _check_anonymous_limit(poll, ip):
+    if any(throttle.count(scope, key, throttle.HOUR) >= limit for scope, key, limit in _anonymous_limits(poll, ip)):
         raise TooManyVotes
-    for scope, key, _ in limits:
+
+
+def _count_anonymous_vote(poll, ip):
+    _check_anonymous_limit(poll, ip)
+    for scope, key, _ in _anonymous_limits(poll, ip):
         throttle.record(scope, key)
 
 
-def cast_vote(*, poll, option_id, user, voter_key, ip, seen_in_session=False):
+def _option_of(poll, option_id):
+    if not str(option_id).isdecimal():
+        raise InvalidOption
+    option = Option.objects.filter(poll=poll, pk=option_id).first()
+    if option is None:
+        raise InvalidOption
+    return option
+
+
+def cast_vote(*, poll, option_id, user, get_voter_key, ip, new_visitor=False, seen_in_session=False):
     user = user if user.is_authenticated else None
+    # get_voter_key oturum satırı yazar; geçersiz ya da sınıra takılan istekler için çağrılmaz.
+    if not poll.is_open:
+        raise PollClosed
+    option = _option_of(poll, option_id)
+    if user is None and new_visitor:
+        _check_anonymous_limit(poll, ip)
+    voter_key = get_voter_key()
     identity = {"user": user} if user else {"voter_key": voter_key}
     try:
         with transaction.atomic():
@@ -71,11 +94,6 @@ def cast_vote(*, poll, option_id, user, voter_key, ip, seen_in_session=False):
             locked = Poll.objects.select_for_update().get(pk=poll.pk)
             if not locked.is_open:
                 raise PollClosed
-            if not str(option_id).isdecimal():
-                raise InvalidOption
-            option = Option.objects.filter(poll=locked, pk=option_id).first()
-            if option is None:
-                raise InvalidOption
             # seen_in_session: anonim oy verip sonra giriş yapan kişi ikinci kez oy veremez.
             if seen_in_session or Vote.objects.filter(poll=locked, **identity).exists():
                 raise AlreadyVoted

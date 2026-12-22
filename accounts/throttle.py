@@ -3,6 +3,7 @@ import hmac
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from .models import RateEvent
@@ -44,6 +45,8 @@ def record(scope, key):
 
 def prune():
     RateEvent.objects.filter(created_at__lt=timezone.now() - KEEP).delete()
+    # Cron olmadığı için süresi dolmuş oturumlar da burada temizlenir.
+    Session.objects.filter(expire_date__lt=timezone.now()).delete()
 
 
 def _login_keys(request, username):

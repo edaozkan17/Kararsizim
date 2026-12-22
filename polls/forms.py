@@ -20,7 +20,10 @@ class PollForm(forms.Form):
         cleaned = super().clean()
         options = [text.strip() for text in self.data.getlist("option") if text.strip()]
 
-        if len(options) < MIN_OPTIONS:
+        # Bu alanlar CharField'dan geçmediği için NUL denetimi burada; Postgres bu karakteri saklayamaz.
+        if any("\x00" in text for text in options):
+            self.add_error(None, "Seçeneklerde geçersiz bir karakter var.")
+        elif len(options) < MIN_OPTIONS:
             self.add_error(None, "En az 2 seçenek gerekli.")
         elif len(options) > MAX_OPTIONS:
             self.add_error(None, "En fazla 5 seçenek ekleyebilirsin.")

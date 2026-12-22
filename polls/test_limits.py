@@ -1,9 +1,14 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.test import Client, TestCase
+from django.utils import timezone
 
 from accounts import throttle
 
 from . import services
+from .models import Poll, Vote
 
 PASSWORD = "Uzun-Parola-9137"
 
@@ -44,3 +49,42 @@ class LimitTests(TestCase):
             self.poll(f"Silinecek soru {i}").delete()
         with self.assertRaises(services.DailyLimitReached):
             self.poll()
+
+
+class SmallFixTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser("yonetici", "y@example.com", PASSWORD)
+        self.poll = services.create_poll(author=self.admin, question="Küçük düzeltme sorusu", description="", options=["a", "b"])
+        self.url = f"/anket/{self.poll.public_id}/oy/"
+
+    def vote(self, option_id, client=None):
+        return (client or Client()).post(self.url, {"option_id": option_id}, HTTP_ACCEPT="application/json")
+
+    def test_nul_in_option_is_a_form_error(self):
+        self.client.force_login(self.admin)
+        response = self.client.post("/anket/olustur/", {"question": "Geçerli bir soru metni", "option": ["a\x00", "b"]})
+        self.assertContains(response, "geçersiz bir karakter")
+
+    def test_rejected_votes_do_not_create_sessions(self):
+        self.assertEqual(self.vote("x").status_code, 400)
+        option = self.poll.options.first().pk
+        for _ in range(throttle.ANON_VOTE_LIMIT_PER_POLL):
+            self.vote(option)
+        before = Session.objects.count()
+        self.assertEqual(self.vote(option).status_code, 429)
+        self.assertEqual(Session.objects.count(), before)
+
+    def test_expired_sessions_are_pruned(self):
+        Session.objects.create(session_key="eski", session_data="", expire_date=timezone.now() - timedelta(days=1))
+        throttle.prune()
+        self.assertFalse(Session.objects.filter(session_key="eski").exists())
+
+    def test_admin_cannot_delete_votes_but_can_delete_polls(self):
+        self.vote(self.poll.options.first().pk)
+        vote = Vote.objects.get()
+        self.client.force_login(self.admin)
+        response = self.client.post(f"/admin/polls/vote/{vote.pk}/delete/", {"post": "yes"})
+        self.assertEqual(response.status_code, 403)
+        self.client.post(f"/admin/polls/poll/{self.poll.pk}/delete/", {"post": "yes"})
+        self.assertFalse(Poll.objects.exists())
+        self.assertFalse(Vote.objects.exists())
