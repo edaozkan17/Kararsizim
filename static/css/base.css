@@ -4,8 +4,28 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
   line-height: 1.5;
 }
 
-main { padding: var(--sp-5); }
+main { padding: var(--sp-5) var(--sp-4) var(--sp-8); }
+
+h1, h2 { font-family: var(--font-display); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+h1 { font-size: var(--fs-xl); margin: 0 0 var(--sp-4); }
+h2 { font-size: var(--fs-lg); }
+@media (min-width: 600px) { h1 { font-size: var(--fs-2xl); } }
+
+a { color: var(--violet); }
+
+/* Sarı halka açık zeminde tek başına zayıf kaldığı için dışına koyu çizgi taşar. */
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; box-shadow: 0 0 0 7px var(--ink) !important; }
+
+[hidden] { display: none !important; }
+
+.skip-link { position: absolute; left: var(--sp-4); top: calc(-1 * var(--sp-8)); }
+.skip-link:focus { top: var(--sp-2); z-index: 1; padding: var(--sp-2) var(--sp-4); background: var(--surface); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

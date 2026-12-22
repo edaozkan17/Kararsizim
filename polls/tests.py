@@ -1,4 +1,5 @@
 from django.db import connection
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -226,3 +227,16 @@ class ResultTests(TestCase):
         self.assertEqual(badge([52, 48], 100), "Kalabalık da kararsız")
         self.assertEqual(badge([60, 40], 100), "Az farkla önde")
         self.assertEqual(badge([75, 25], 4), "Karar net")
+
+
+class PagePolishTests(TestCase):
+    def test_share_meta_uses_question(self):
+        poll = make_poll(User.objects.create_user("yazar", "yazar@example.com", "parola-12345-x"))
+        response = self.client.get(poll.get_absolute_url())
+        self.assertContains(response, f'<meta property="og:title" content="{QUESTION}">', html=True)
+        self.assertContains(response, 'content="http://testserver/static/img/og.png"')
+
+    def test_custom_404_and_500(self):
+        response = self.client.get("/anket/yokboyle/")
+        self.assertContains(response, "Sayfa bulunamadı", status_code=404)
+        self.assertIn("Bir şeyler ters gitti", render_to_string("500.html"))

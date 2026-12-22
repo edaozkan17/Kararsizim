@@ -15,14 +15,17 @@ function render(data) {
   });
 
   bar.classList.remove("bar--hidden");
-  bar.replaceChildren(
-    ...data.options.map((option, index) => {
-      const segment = document.createElement("span");
-      segment.className = `bar__seg opt-${index}`;
-      segment.style.width = `${option.percent}%`;
-      return segment;
-    })
-  );
+  const segments = data.options.map((option, index) => {
+    const segment = document.createElement("span");
+    segment.className = `bar__seg opt-${index}`;
+    segment.style.width = "0";
+    return segment;
+  });
+  bar.replaceChildren(...segments);
+  // Genişlik bir sonraki karede verilir ki geçiş animasyonu çalışsın.
+  requestAnimationFrame(() => {
+    segments.forEach((segment, index) => (segment.style.width = `${data.options[index].percent}%`));
+  });
   document.querySelector("[data-badge]").textContent = data.badge;
   document.querySelector("[data-total]").textContent = data.total;
 
@@ -35,6 +38,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (pending || done) return;
   pending = true;
+  form.setAttribute("aria-busy", "true");
 
   const body = new FormData(form);
   body.set("option_id", event.submitter.value);
@@ -52,5 +56,6 @@ form.addEventListener("submit", async (event) => {
     window.showToast("Oy gönderilemedi. Sayfayı yenileyip tekrar dene.");
   } finally {
     pending = false;
+    form.removeAttribute("aria-busy");
   }
 });

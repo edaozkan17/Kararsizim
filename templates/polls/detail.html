@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load poll_tags static %}
 {% block title %}{{ poll.question }} — Kararsızım{% endblock %}
+{% block og_title %}{{ poll.question }}{% endblock %}
+{% block og_description %}{{ poll.description|default:"Oyunu ver, kararsızlığı bitir." }}{% endblock %}
 {% block scripts %}<script src="{% static 'js/vote.js' %}" defer></script>{% endblock %}
 {% block content %}
   <article class="card narrow">
