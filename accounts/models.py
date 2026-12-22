@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
@@ -9,9 +9,17 @@ username_validator = RegexValidator(
 )
 
 
+class UserManager(DjangoUserManager):
+    # Kullanıcı adları büyük/küçük harf duyarsız benzersiz olduğu için girişte de öyle aranır.
+    def get_by_natural_key(self, username):
+        return self.get(username__iexact=username)
+
+
 class User(AbstractUser):
-    username = models.CharField(max_length=20, unique=True, validators=[username_validator])
+    username = models.CharField("kullanıcı adı", max_length=20, unique=True, validators=[username_validator])
     email = models.EmailField(unique=True)
+
+    objects = UserManager()
 
     class Meta:
         constraints = [

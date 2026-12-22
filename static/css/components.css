@@ -1,0 +1,72 @@
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+a { color: var(--violet); }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+}
+.header__logo { font-size: 20px; font-weight: 800; color: var(--ink); text-decoration: none; }
+.header__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.header__user { font-weight: 600; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn--primary { background: var(--violet); color: var(--surface); }
+.btn--secondary { background: transparent; border-color: var(--ink); color: var(--ink); }
+.btn--block { width: 100%; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  padding: var(--sp-5);
+}
+.auth { max-width: 420px; margin: 0 auto; }
+
+.field { margin-bottom: var(--sp-4); }
+.field label { display: block; margin-bottom: var(--sp-1); font-weight: 600; }
+.field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-input);
+  font: inherit;
+  color: var(--ink);
+}
+.field__help { font-size: 14px; color: var(--muted); }
+.field__help ul, .field__error ul, .alert ul { margin: var(--sp-1) 0; padding-left: var(--sp-4); }
+
+/* Kırmızı metin kontrastı yetersiz kaldığı için renk şeritte, metin --ink */
+.field__error, .alert {
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 4px solid var(--violet);
+  font-size: 14px;
+}
+.field__error, .alert--error { border-left-color: var(--danger); }
+
+.toasts { position: fixed; right: var(--sp-4); bottom: var(--sp-4); }
+.toast {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-input);
+  background: var(--ink);
+  color: var(--surface);
+}

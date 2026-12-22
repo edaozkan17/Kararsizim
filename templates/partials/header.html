@@ -1,0 +1,16 @@
+<header class="header">
+  <a class="header__logo" href="{% url 'polls:index' %}">Kararsızım</a>
+  <nav class="header__nav">
+    {% if user.is_authenticated %}
+      <span class="header__user">@{{ user.username }}</span>
+      <a class="btn btn--primary" href="/anket/olustur/">Anket oluştur</a>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button class="btn btn--secondary" type="submit">Çıkış yap</button>
+      </form>
+    {% else %}
+      <a class="btn btn--secondary" href="{% url 'accounts:login' %}">Giriş yap</a>
+      <a class="btn btn--primary" href="{% url 'accounts:register' %}">Kayıt ol</a>
+    {% endif %}
+  </nav>
+</header>
