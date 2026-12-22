@@ -30,3 +30,14 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
+
+
+class RateEvent(models.Model):
+    """Hız sınırları için sayılan olaylar. key alanı ham IP ya da kullanıcı adı içermez."""
+
+    scope = models.CharField(max_length=20)
+    key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["scope", "key", "created_at"], name="rate_scope_key_time")]

@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
+from . import throttle
 from .models import User
 
 RESERVED_USERNAMES = {"admin", "root", "api", "static", "anket", "giris", "kayit", "cikis", "kullanici", "hakkinda"}
@@ -33,3 +34,9 @@ class LoginForm(AuthenticationForm):
         **AuthenticationForm.error_messages,
         "invalid_login": "Kullanıcı adı veya parola hatalı.",
     }
+
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        if username and throttle.login_blocked(self.request, username):
+            raise forms.ValidationError("Çok fazla hatalı deneme. 15 dakika sonra tekrar dene.")
+        return super().clean()

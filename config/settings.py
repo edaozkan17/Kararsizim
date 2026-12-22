@@ -116,6 +116,9 @@ if IS_PRODUCTION:
     CSRF_COOKIE_SECURE = True
 
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["accounts.backends.ThrottledModelBackend"]
+# X-Forwarded-For yalnızca Vercel arkasında güvenilirdir.
+TRUST_FORWARDED_FOR = IS_PRODUCTION
 LOGIN_URL = "/giris/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"

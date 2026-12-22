@@ -7,6 +7,8 @@ from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from accounts.throttle import client_ip
+
 from . import selectors, services
 from .forms import PollForm
 from .models import Poll
@@ -76,12 +78,20 @@ def vote(request, public_id):
             option_id=request.POST.get("option_id", ""),
             user=request.user,
             voter_key=ensure_voter_key(request),
+            ip=client_ip(request),
+            seen_in_session=poll.pk in request.session.get("voted_polls", []),
         )
     except services.PollClosed:
         status, message = 403, "Bu anket kapandı."
     except services.InvalidOption:
         error = "Bu seçenek bu ankete ait değil."
         return JsonResponse({"error": error}, status=400) if wants_json else HttpResponseBadRequest(error)
+    except services.TooManyVotes:
+        error = "Bu ağdan çok fazla oy geldi. Biraz sonra tekrar dene."
+        if wants_json:
+            return JsonResponse({"error": error}, status=429)
+        messages.info(request, error)
+        return redirect(poll)
     except services.AlreadyVoted:
         status, message = 409, "Bu ankete zaten oy verdin."
 

@@ -3,6 +3,8 @@ from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 
+from accounts import throttle
+
 from .models import Option, Poll, Vote
 
 DAILY_POLL_LIMIT = 10
@@ -18,8 +20,15 @@ def create_poll(*, author, question, description, options):
     get_user_model().objects.select_for_update().get(pk=author.pk)
 
     today = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    if Poll.objects.filter(author=author, created_at__gte=today).count() >= DAILY_POLL_LIMIT:
+    # Silinen anketler de sayılsın diye oluşturma olayları ayrıca tutulur.
+    key = throttle.hashed("poll", author.pk)
+    created = max(
+        Poll.objects.filter(author=author, created_at__gte=today).count(),
+        throttle.RateEvent.objects.filter(scope="poll", key=key, created_at__gte=today).count(),
+    )
+    if created >= DAILY_POLL_LIMIT:
         raise DailyLimitReached
+    throttle.record("poll", key)
 
     poll = Poll.objects.create(author=author, question=question, description=description)
     Option.objects.bulk_create(Option(poll=poll, text=text, position=i) for i, text in enumerate(options))
@@ -38,7 +47,22 @@ class AlreadyVoted(Exception):
     pass
 
 
-def cast_vote(*, poll, option_id, user, voter_key):
+class TooManyVotes(Exception):
+    pass
+
+
+def _count_anonymous_vote(poll, ip):
+    limits = (
+        ("vote_poll", throttle.hashed(ip, poll.pk), throttle.ANON_VOTE_LIMIT_PER_POLL),
+        ("vote_ip", throttle.hashed(ip), throttle.ANON_VOTE_LIMIT_PER_IP),
+    )
+    if any(throttle.count(scope, key, throttle.HOUR) >= limit for scope, key, limit in limits):
+        raise TooManyVotes
+    for scope, key, _ in limits:
+        throttle.record(scope, key)
+
+
+def cast_vote(*, poll, option_id, user, voter_key, ip, seen_in_session=False):
     user = user if user.is_authenticated else None
     identity = {"user": user} if user else {"voter_key": voter_key}
     try:
@@ -52,8 +76,11 @@ def cast_vote(*, poll, option_id, user, voter_key):
             option = Option.objects.filter(poll=locked, pk=option_id).first()
             if option is None:
                 raise InvalidOption
-            if Vote.objects.filter(poll=locked, **identity).exists():
+            # seen_in_session: anonim oy verip sonra giriş yapan kişi ikinci kez oy veremez.
+            if seen_in_session or Vote.objects.filter(poll=locked, **identity).exists():
                 raise AlreadyVoted
+            if user is None:
+                _count_anonymous_vote(locked, ip)
             Vote.objects.create(poll=locked, option=option, user=user, voter_key=voter_key)
             Option.objects.filter(pk=option.pk).update(vote_count=F("vote_count") + 1)
             Poll.objects.filter(pk=locked.pk).update(total_votes=F("total_votes") + 1)
