@@ -27,8 +27,16 @@ def attach_results(polls, user, voted_ids):
         poll.reveal = not poll.is_open or poll.author_id == user.pk or poll.pk in voted_ids
         percents = percentages([option.vote_count for option in options])
         # Gizliyken yüzdeler şablona hiç ulaşmaz.
+        poll.voted = poll.pk in voted_ids
+        poll.total = total
         poll.rows = [
-            {"text": option.text, "position": option.position, "percent": percent if poll.reveal else None}
+            {
+                "id": option.pk,
+                "text": option.text,
+                "position": option.position,
+                "count": option.vote_count if poll.reveal else None,
+                "percent": percent if poll.reveal else None,
+            }
             for option, percent in zip(options, percents)
         ]
         poll.badge = badge(percents, total) if poll.reveal or not total else None

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% load poll_tags %}
+{% load poll_tags static %}
 {% block title %}{{ poll.question }} — Kararsızım{% endblock %}
+{% block scripts %}<script src="{% static 'js/vote.js' %}" defer></script>{% endblock %}
 {% block content %}
   <article class="card narrow">
     {% include "partials/decision_bar.html" %}
@@ -10,9 +11,23 @@
       <a href="{% url 'polls:profile' poll.author.username %}">@{{ poll.author.username }}</a>
       · {{ poll.created_at|ago }}{% if not poll.is_open %} · Kapandı{% endif %}
     </p>
-    <ul class="options" aria-live="polite">
-      {% for row in poll.rows %}{% include "partials/option_row.html" %}{% endfor %}
-    </ul>
-    <p class="meta">{{ poll.total_votes }} kişi oy verdi</p>
+    <form method="post" action="{% url 'polls:vote' poll.public_id %}" data-vote>
+      {% csrf_token %}
+      <ul class="options" aria-live="polite">
+        {% for row in poll.rows %}{% include "partials/option_row.html" %}{% endfor %}
+      </ul>
+    </form>
+    <p class="meta"><span data-total>{{ poll.total }}</span> kişi oy verdi</p>
+    {% if poll.author_id == user.pk %}
+      <div class="owner-actions">
+        {% if poll.is_open %}
+          <form method="post" action="{% url 'polls:close' poll.public_id %}">
+            {% csrf_token %}
+            <button class="btn btn--secondary" type="submit">Anketi kapat</button>
+          </form>
+        {% endif %}
+        <a class="btn btn--secondary" href="{% url 'polls:delete' poll.public_id %}">Anketi sil</a>
+      </div>
+    {% endif %}
   </article>
 {% endblock %}

@@ -119,6 +119,103 @@ class VisibilityAndPrivacyTests(TestCase):
             self.assertNotContains(self.client.get(url), "gizli@example.com")
 
 
+class VoteTests(TestCase):
+    def setUp(self):
+        self.author = User.objects.create_user("yazar", "gizli@example.com", "parola-12345-x")
+        self.voter = User.objects.create_user("okur", "okur@example.com", "parola-12345-x")
+        self.poll = make_poll(self.author, counts=(0, 0))
+        self.first, self.second = self.poll.options.all()
+
+    def vote(self, option_id, client=None, poll=None):
+        poll = poll or self.poll
+        return (client or self.client).post(
+            f"/anket/{poll.public_id}/oy/", {"option_id": option_id}, headers={"accept": "application/json"}
+        )
+
+    def assertCounts(self, total, first):
+        self.poll.refresh_from_db()
+        self.first.refresh_from_db()
+        self.assertEqual((self.poll.total_votes, self.first.vote_count, Vote.objects.count()), (total, first, total))
+
+    def test_anonymous_vote_counts_once_per_session(self):
+        response = self.vote(self.first.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["voted_option_id"], self.first.pk)
+        self.assertEqual(response.json()["options"][0]["percent"], 100)
+        self.assertEqual(self.vote(self.second.pk).status_code, 409)
+        self.assertCounts(1, 1)
+
+    def test_user_cannot_vote_twice_from_another_session(self):
+        other = self.client_class()
+        for client in (self.client, other):
+            client.force_login(self.voter)
+        self.assertEqual(self.vote(self.first.pk).status_code, 200)
+        self.assertEqual(self.vote(self.first.pk, client=other).status_code, 409)
+        self.assertCounts(1, 1)
+
+    def test_foreign_or_bad_option_rejected(self):
+        foreign = make_poll(self.author).options.first()
+        for option_id in (foreign.pk, "abc", ""):
+            self.assertEqual(self.vote(option_id).status_code, 400, option_id)
+        self.assertCounts(0, 0)
+
+    def test_closed_poll_rejects_votes_and_disables_buttons(self):
+        Poll.objects.filter(pk=self.poll.pk).update(status=Poll.Status.CLOSED)
+        self.assertEqual(self.vote(self.first.pk).status_code, 403)
+        self.assertCounts(0, 0)
+        self.assertContains(self.client.get(self.poll.get_absolute_url()), "disabled", count=2)
+
+    def test_form_post_without_js_redirects_and_marks_own_vote(self):
+        response = self.client.post(f"/anket/{self.poll.public_id}/oy/", {"option_id": self.first.pk}, follow=True)
+        self.assertRedirects(response, self.poll.get_absolute_url())
+        self.assertContains(response, "option--mine")
+        self.assertNotContains(response, 'name="option_id"')
+
+    def test_csrf_is_enforced(self):
+        client = self.client_class(enforce_csrf_checks=True)
+        self.assertEqual(self.vote(self.first.pk, client=client).status_code, 403)
+        self.assertCounts(0, 0)
+
+    def test_results_hidden_before_voting_and_never_leak_identity(self):
+        url = f"/anket/{self.poll.public_id}/sonuc/"
+        self.vote(self.first.pk, client=self.client_class())
+        data = self.client.get(url).json()
+        self.assertEqual(data["total"], 1)
+        self.assertEqual([(o["count"], o["percent"]) for o in data["options"]], [(None, None)] * 2)
+        self.assertIsNone(data["badge"])
+        self.vote(self.second.pk)
+        response = self.client.get(url)
+        self.assertEqual([o["percent"] for o in response.json()["options"]], [50, 50])
+        self.assertNotIn("example.com", response.content.decode())
+        self.assertEqual(set(response.json()), {"total", "options", "voted_option_id", "is_open", "badge"})
+
+
+class OwnerActionTests(TestCase):
+    def setUp(self):
+        self.author = User.objects.create_user("yazar", "yazar@example.com", "parola-12345-x")
+        self.poll = make_poll(self.author)
+        self.base = self.poll.get_absolute_url()
+
+    def test_others_cannot_close_or_delete(self):
+        self.assertEqual(self.client.post(self.base + "kapat/").status_code, 302)
+        self.client.force_login(User.objects.create_user("okur", "okur@example.com", "parola-12345-x"))
+        for action in ("kapat/", "sil/"):
+            self.assertEqual(self.client.post(self.base + action).status_code, 403)
+        self.poll.refresh_from_db()
+        self.assertTrue(self.poll.is_open)
+
+    def test_owner_closes_then_deletes_with_confirmation(self):
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.get(self.base + "kapat/").status_code, 405)
+        self.client.post(self.base + "kapat/")
+        self.poll.refresh_from_db()
+        self.assertFalse(self.poll.is_open)
+        self.assertContains(self.client.get(self.base + "sil/"), "Geri alınamaz")
+        self.assertTrue(Poll.objects.exists())
+        self.assertRedirects(self.client.post(self.base + "sil/"), "/")
+        self.assertFalse(Poll.objects.exists())
+
+
 class ResultTests(TestCase):
     def test_percentages_always_sum_to_100(self):
         for counts in ([1, 1, 1], [1, 2, 4], [1] * 3 + [4], [0, 7]):

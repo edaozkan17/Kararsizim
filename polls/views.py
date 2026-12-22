@@ -1,12 +1,17 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from . import selectors, services
 from .forms import PollForm
+from .models import Poll
 from .results import attach_results
+from .utils import ensure_voter_key
 
 PAGE_SIZE = 20
 
@@ -30,10 +35,92 @@ def index(request):
     )
 
 
-def detail(request, public_id):
+def _load(request, public_id):
     poll = get_object_or_404(selectors.poll_by_public_id(), public_id=public_id)
-    attach_results([poll], request.user, selectors.voted_poll_ids(request, [poll]))
-    return render(request, "polls/detail.html", {"poll": poll})
+    poll.voted_option_id = selectors.voted_option_id(request, poll)
+    voted = selectors.voted_poll_ids(request, [poll])
+    if poll.voted_option_id:
+        voted.add(poll.pk)
+    attach_results([poll], request.user, voted)
+    return poll
+
+
+def _results_data(poll):
+    return {
+        "total": poll.total,
+        "options": [{key: row[key] for key in ("id", "text", "count", "percent")} for row in poll.rows],
+        "voted_option_id": poll.voted_option_id,
+        "is_open": poll.is_open,
+        "badge": poll.badge,
+    }
+
+
+def detail(request, public_id):
+    return render(request, "polls/detail.html", {"poll": _load(request, public_id)})
+
+
+@require_GET
+def results(request, public_id):
+    return JsonResponse(_results_data(_load(request, public_id)))
+
+
+@require_POST
+def vote(request, public_id):
+    poll = get_object_or_404(Poll, public_id=public_id)
+    wants_json = "application/json" in request.headers.get("Accept", "") or "X-Requested-With" in request.headers
+    status, message = 200, "Oyun kaydedildi."
+
+    try:
+        services.cast_vote(
+            poll=poll,
+            option_id=request.POST.get("option_id", ""),
+            user=request.user,
+            voter_key=ensure_voter_key(request),
+        )
+    except services.PollClosed:
+        status, message = 403, "Bu anket kapandı."
+    except services.InvalidOption:
+        error = "Bu seçenek bu ankete ait değil."
+        return JsonResponse({"error": error}, status=400) if wants_json else HttpResponseBadRequest(error)
+    except services.AlreadyVoted:
+        status, message = 409, "Bu ankete zaten oy verdin."
+
+    if status != 403:
+        voted = request.session.get("voted_polls", [])
+        if poll.pk not in voted:
+            request.session["voted_polls"] = [*voted, poll.pk]
+
+    if not wants_json:
+        messages.info(request, message)
+        return redirect(poll)
+    return JsonResponse({**_results_data(_load(request, public_id)), "message": message}, status=status)
+
+
+def _own_poll(request, public_id):
+    poll = get_object_or_404(Poll, public_id=public_id)
+    if poll.author_id != request.user.pk:
+        raise PermissionDenied
+    return poll
+
+
+@login_required
+@require_POST
+def close(request, public_id):
+    poll = _own_poll(request, public_id)
+    services.close_poll(poll)
+    messages.success(request, "Anket kapatıldı.")
+    return redirect(poll)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def delete(request, public_id):
+    poll = _own_poll(request, public_id)
+    if request.method == "POST":
+        poll.delete()
+        messages.success(request, "Anket silindi.")
+        return redirect("polls:index")
+    return render(request, "polls/delete.html", {"poll": poll})
 
 
 @login_required

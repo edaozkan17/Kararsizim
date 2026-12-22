@@ -1,4 +1,9 @@
-<li class="option opt-border-{{ row.position }}">
-  <span>{{ row.text }}</span>
-  {% if row.percent is not None %}<span class="option__percent">%{{ row.percent }}</span>{% endif %}
+<li>
+  {% if not poll.voted %}<button type="submit" name="option_id" value="{{ row.id }}"{% if not poll.is_open %} disabled{% endif %}{% else %}<div{% endif %}
+    class="option opt-border-{{ row.position }}{% if row.id == poll.voted_option_id %} option--mine{% endif %}" data-option-id="{{ row.id }}">
+    <span class="option__fill opt-{{ row.position }}" style="width: {{ row.percent|default:0 }}%" aria-hidden="true"></span>
+    <span class="option__text">{{ row.text }}</span>
+    <span class="option__mark"{% if row.id != poll.voted_option_id %} hidden{% endif %}>✓ Senin oyun</span>
+    <span class="option__percent">{% if row.percent is not None %}%{{ row.percent }}{% endif %}</span>
+  {% if not poll.voted %}</button>{% else %}</div>{% endif %}
 </li>

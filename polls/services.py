@@ -1,8 +1,9 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.utils import timezone
 
-from .models import Option, Poll
+from .models import Option, Poll, Vote
 
 DAILY_POLL_LIMIT = 10
 
@@ -23,3 +24,42 @@ def create_poll(*, author, question, description, options):
     poll = Poll.objects.create(author=author, question=question, description=description)
     Option.objects.bulk_create(Option(poll=poll, text=text, position=i) for i, text in enumerate(options))
     return poll
+
+
+class PollClosed(Exception):
+    pass
+
+
+class InvalidOption(Exception):
+    pass
+
+
+class AlreadyVoted(Exception):
+    pass
+
+
+def cast_vote(*, poll, option_id, user, voter_key):
+    user = user if user.is_authenticated else None
+    identity = {"user": user} if user else {"voter_key": voter_key}
+    try:
+        with transaction.atomic():
+            # Kilit, oylama sırasında anketin kapanmasını ve aynı kişinin yarışan isteklerini sıraya sokar.
+            locked = Poll.objects.select_for_update().get(pk=poll.pk)
+            if not locked.is_open:
+                raise PollClosed
+            if not str(option_id).isdecimal():
+                raise InvalidOption
+            option = Option.objects.filter(poll=locked, pk=option_id).first()
+            if option is None:
+                raise InvalidOption
+            if Vote.objects.filter(poll=locked, **identity).exists():
+                raise AlreadyVoted
+            Vote.objects.create(poll=locked, option=option, user=user, voter_key=voter_key)
+            Option.objects.filter(pk=option.pk).update(vote_count=F("vote_count") + 1)
+            Poll.objects.filter(pk=locked.pk).update(total_votes=F("total_votes") + 1)
+    except IntegrityError as error:
+        raise AlreadyVoted from error
+
+
+def close_poll(poll):
+    Poll.objects.filter(pk=poll.pk).update(status=Poll.Status.CLOSED)

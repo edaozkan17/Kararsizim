@@ -4,6 +4,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from .models import Poll, Vote
+from .utils import voter_key_for
 
 TABS = {"yeni": "Yeni", "populer": "Popüler", "kapananlar": "Kapananlar"}
 
@@ -40,3 +41,14 @@ def voted_poll_ids(request, polls):
     if request.user.is_authenticated:
         voted.update(Vote.objects.filter(user=request.user, poll__in=polls).values_list("poll_id", flat=True))
     return voted
+
+
+def voted_option_id(request, poll):
+    identity = Q()
+    if request.user.is_authenticated:
+        identity |= Q(user=request.user)
+    if request.session.session_key:
+        identity |= Q(user__isnull=True, voter_key=voter_key_for(request.session.session_key))
+    if not identity:
+        return None
+    return Vote.objects.filter(identity, poll=poll).values_list("option_id", flat=True).first()
