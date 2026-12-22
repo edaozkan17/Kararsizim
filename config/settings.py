@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -14,12 +15,24 @@ def env_list(name, default=""):
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-dev-only-change-me")
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
+TESTING = sys.argv[1:2] == ["test"]
+IS_PRODUCTION = not DEBUG and not TESTING
+
+
+def secret(name, dev_default):
+    # Canlıda varsayılan anahtarla sessizce çalışmaktansa açılmamak daha güvenli.
+    value = os.environ.get(name)
+    if not value and IS_PRODUCTION:
+        raise ImproperlyConfigured(f"{name} ortam değişkeni tanımlı değil.")
+    return value or dev_default
+
+
+SECRET_KEY = secret("DJANGO_SECRET_KEY", "django-insecure-dev-only-change-me")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
-VOTER_KEY_SALT = os.environ.get("VOTER_KEY_SALT", "dev-only-salt")
+VOTER_KEY_SALT = secret("VOTER_KEY_SALT", "dev-only-salt")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -63,8 +76,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # DATABASE_URL boşsa yerelde SQLite'a düşer. Testler uzak veritabanına dokunmasın diye hep SQLite kullanır.
-DATABASE_URL = os.environ.get("DATABASE_URL")
-if not DATABASE_URL or sys.argv[1:2] == ["test"]:
+DATABASE_URL = secret("DATABASE_URL", "")
+if not DATABASE_URL or TESTING:
     DATABASE_URL = f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
 
 DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=0)}
@@ -90,6 +103,17 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+if IS_PRODUCTION:
+    # Dosya adlarına içerik özeti eklenir; tarayıcılar eski CSS/JS'i kullanmaz.
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "/giris/"
