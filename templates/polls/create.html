@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Anket oluştur — Kararsızım{% endblock %}
+{% block scripts %}<script src="{% static 'js/poll-form.js' %}" defer></script>{% endblock %}
+{% block content %}
+  <section class="card narrow">
+    <h1>Anket oluştur</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <fieldset class="field option-fields" data-options>
+        <legend>Seçenekler (2–5)</legend>
+        {% for value in form.option_values %}
+          <div class="option-field">
+            <input type="text" name="option" value="{{ value }}" maxlength="80" aria-label="Seçenek {{ forloop.counter }}">
+            <button class="btn btn--secondary" type="button" data-remove hidden>Kaldır</button>
+          </div>
+        {% endfor %}
+      </fieldset>
+      <p><button class="btn btn--secondary" type="button" data-add hidden>Seçenek ekle</button></p>
+      <button class="btn btn--primary btn--block" type="submit">Anket oluştur</button>
+    </form>
+  </section>
+{% endblock %}

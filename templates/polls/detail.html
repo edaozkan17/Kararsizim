@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load poll_tags %}
+{% block title %}{{ poll.question }} — Kararsızım{% endblock %}
+{% block content %}
+  <article class="card narrow">
+    {% include "partials/decision_bar.html" %}
+    <h1>{{ poll.question }}</h1>
+    {% if poll.description %}<p>{{ poll.description }}</p>{% endif %}
+    <p class="meta">
+      <a href="{% url 'polls:profile' poll.author.username %}">@{{ poll.author.username }}</a>
+      · {{ poll.created_at|ago }}{% if not poll.is_open %} · Kapandı{% endif %}
+    </p>
+    <ul class="options" aria-live="polite">
+      {% for row in poll.rows %}{% include "partials/option_row.html" %}{% endfor %}
+    </ul>
+    <p class="meta">{{ poll.total_votes }} kişi oy verdi</p>
+  </article>
+{% endblock %}

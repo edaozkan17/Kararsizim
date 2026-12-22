@@ -2,8 +2,8 @@
   <a class="header__logo" href="{% url 'polls:index' %}">Kararsızım</a>
   <nav class="header__nav">
     {% if user.is_authenticated %}
-      <span class="header__user">@{{ user.username }}</span>
-      <a class="btn btn--primary" href="/anket/olustur/">Anket oluştur</a>
+      <a class="header__user" href="{% url 'polls:profile' user.username %}">@{{ user.username }}</a>
+      <a class="btn btn--primary" href="{% url 'polls:create' %}">Anket oluştur</a>
       <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button class="btn btn--secondary" type="submit">Çıkış yap</button>

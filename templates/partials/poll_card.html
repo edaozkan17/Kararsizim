@@ -1,0 +1,9 @@
+{% load poll_tags %}
+<article class="card poll-card">
+  {% include "partials/decision_bar.html" %}
+  <h2 class="poll-card__question"><a href="{{ poll.get_absolute_url }}">{{ poll.question }}</a></h2>
+  <p class="meta">
+    <a href="{% url 'polls:profile' poll.author.username %}">@{{ poll.author.username }}</a>
+    · {{ poll.created_at|ago }} · {{ poll.total_votes }} oy{% if not poll.is_open %} · Kapandı{% endif %}
+  </p>
+</article>

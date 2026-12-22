@@ -1,0 +1,7 @@
+<div class="grid">
+  {% for poll in page %}{% include "partials/poll_card.html" %}{% endfor %}
+</div>
+<nav class="pager">
+  {% if page.has_previous %}<a class="btn btn--secondary" href="?{% if tab %}tab={{ tab }}&amp;{% endif %}page={{ page.previous_page_number }}">Öncekiler</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn--secondary" href="?{% if tab %}tab={{ tab }}&amp;{% endif %}page={{ page.next_page_number }}">Daha fazla göster</a>{% endif %}
+</nav>

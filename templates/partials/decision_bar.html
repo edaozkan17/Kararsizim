@@ -1,0 +1,4 @@
+<div class="bar{% if not poll.reveal %} bar--hidden{% endif %}" aria-hidden="true">
+  {% if poll.reveal %}{% for row in poll.rows %}{% if row.percent %}<span class="bar__seg opt-{{ row.position }}" style="width: {{ row.percent }}%"></span>{% endif %}{% endfor %}{% endif %}
+</div>
+<p class="badge">{% if poll.badge %}{{ poll.badge }}{% else %}Oyla, sonucu gör{% endif %}</p>

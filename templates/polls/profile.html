@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}@{{ author.username }} — Kararsızım{% endblock %}
+{% block content %}
+  <div class="container">
+    <h1>@{{ author.username }}</h1>
+    <p class="meta">{{ totals.polls }} anket · {{ totals.votes }} oy</p>
+    {% if page.object_list %}
+      {% include "partials/poll_list.html" %}
+    {% else %}
+      <div class="card empty"><p>Henüz anket yok.</p></div>
+    {% endif %}
+  </div>
+{% endblock %}

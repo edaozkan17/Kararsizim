@@ -1,0 +1,4 @@
+<li class="option opt-border-{{ row.position }}">
+  <span>{{ row.text }}</span>
+  {% if row.percent is not None %}<span class="option__percent">%{{ row.percent }}</span>{% endif %}
+</li>

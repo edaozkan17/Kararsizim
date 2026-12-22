@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <link rel="stylesheet" href="{% static 'css/components.css' %}">
   <script src="{% static 'js/toast.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
 </head>
 <body>
   {% include "partials/header.html" %}
