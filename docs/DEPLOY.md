@@ -31,6 +31,16 @@ Vercel build sırasında migration çalıştırılmaz. Model değiştiğinde, de
 $env:DATABASE_URL = ((Get-Content .env | Where-Object { $_ -like 'DATABASE_URL_DIRECT=*' }) -split '=', 2)[1]; .\.venv\Scripts\python.exe manage.py migrate; Remove-Item Env:DATABASE_URL
 ```
 
+### Satır güvenliği (RLS)
+
+Supabase, `public` şemasını kendi API'siyle dışarı açar. Django bu API'yi kullanmadığı için tüm tablolarda RLS açık ve hiç kural yok; `anon` ve `authenticated` rollerinin yetkisi de kaldırıldı. Django tabloların sahibi olarak bağlandığından etkilenmez.
+
+Yeni bir model eklendiğinde, migration'dan sonra Supabase **SQL Editor**'de yeni tablo için de açılır (çoktan çoğa ara tabloları dahil):
+
+```sql
+alter table public.<tablo_adı> enable row level security;
+```
+
 ## 3. Yayınlama
 
 **GitHub üzerinden (önerilen):** vercel.com'da **Add New → Project** ile `edaozkan17/Kararsizim` reposu içe aktarılır ve 1. adımdaki değişkenler aynı ekranda girilir. Bundan sonra `main` dalına her push canlıya çıkar.
